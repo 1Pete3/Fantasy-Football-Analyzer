@@ -11,12 +11,12 @@ from fantasy_football_analyzer.sleeper import (
 logger = logging.getLogger(__name__)
 
 
-def format_player(player_id, first_name, last_name, postion) -> dict[Any, Any]:
+def format_player(player_id, first_name, last_name, position) -> dict[Any, Any]:
     player = {}
     player[player_id] = {
         "first_name": first_name,
         "last_name": last_name,
-        "position": postion,
+        "position": position,
     }
     return player
 
