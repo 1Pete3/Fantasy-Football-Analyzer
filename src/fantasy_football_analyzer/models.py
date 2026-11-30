@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class User(BaseModel):
@@ -12,6 +12,14 @@ class Player(BaseModel):
     first_name: str
     last_name: str
     position: str
+    injury_status: str | None = None
+    team: str | None = None
+
+
+class Starter(BaseModel):
+    slot: str
+    player_id: str
+    player: Player | None = None
 
 
 class Roster(BaseModel):
@@ -29,7 +37,7 @@ class Roster(BaseModel):
     roster_id: int
     players: list[dict[str, Player]]
     reserve: list[dict[str, Player]] | None = None
-    starters: list[dict[str, Player]] | None = None
+    starters: list[Starter] = Field(default_factory=list)
 
 
 class Member(BaseModel):
