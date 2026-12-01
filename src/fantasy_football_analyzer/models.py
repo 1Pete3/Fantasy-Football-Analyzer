@@ -35,8 +35,8 @@ class Roster(BaseModel):
     losses: int
     ties: int
     roster_id: int
-    players: list[dict[str, Player]]
-    reserve: list[dict[str, Player]] | None = None
+    players: dict[str, Player]
+    reserve: dict[str, Player] = Field(default_factory=dict)
     starters: list[Starter] = Field(default_factory=list)
 
 
