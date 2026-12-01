@@ -112,13 +112,12 @@ def get_member_info(league_id: str) -> dict[int, Member]:
     return members
 
 
-def get_my_team(members, user_id):
+def get_my_team(members: dict[int, Member], user_id: str) -> Roster:
 
-    for i in range(1, len(members.values())):
-        if members[i].user is None:
+    for member in members.values():
+        if member.user is None:
             continue
-        if members[i].user.user_id == user_id:
-            logger.debug(members[i].roster)
-            return members[i].roster
-    logger.exception("User ID: %s doesn't exist in members")
-    return None
+        if member.user.user_id == user_id:
+            logger.debug(member.roster)
+            return member.roster
+    raise ValueError(f"User ID not found: {user_id}")
