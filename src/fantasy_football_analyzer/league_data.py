@@ -1,9 +1,10 @@
 import logging
 from typing import Any
 
-from fantasy_football_analyzer.models import Roster, User
+from fantasy_football_analyzer.models import Player, Roster, Starter, User
 from fantasy_football_analyzer.sleeper import (
     get_all_players,
+    get_league,
     get_rosters,
     get_users_in_league,
 )
@@ -11,32 +12,45 @@ from fantasy_football_analyzer.sleeper import (
 logger = logging.getLogger(__name__)
 
 
-def format_player(player_id, first_name, last_name, position) -> dict[Any, Any]:
-    player = {}
-    player[player_id] = {
-        "first_name": first_name,
-        "last_name": last_name,
-        "position": position,
-    }
-    return player
+def format_player(first_name, last_name, position, injury_status, team) -> Player:
+    return Player(
+        first_name=first_name,
+        last_name=last_name,
+        position=position,
+        injury_status=injury_status,
+        team=team,
+    )
 
 
-def get_player_info(player_list, all_players) -> list[Any]:
-    formatted_player_list = []
-    for player in player_list or []:
-        if player != "0":
-            player_info = all_players.get(player) or {}
-            if not player_info:
-                logger.warning("Unknown player id %s", player)
-            formatted_player_list.append(
-                format_player(
-                    player,
-                    player_info.get("first_name") or "",
-                    player_info.get("last_name") or "",
-                    player_info.get("position") or "",
-                )
-            )
-    return formatted_player_list
+def get_single_player_info(player_id, all_players):
+    if player_id != "0":
+        player_info = all_players.get(player_id) or {}
+        if not player_info:
+            logger.warning("Unknown player id %s", player_id)
+            return None
+        return format_player(
+            player_info.get("first_name") or "",
+            player_info.get("last_name") or "",
+            player_info.get("position") or "",
+            player_info.get("injury_status"),
+            player_info.get("team"),
+        )
+
+
+def get_player_info(player_list, all_players) -> dict[str, Player]:
+    formatted_player_dict = {}
+    for player_id in player_list or []:
+        if (player := get_single_player_info(player_id, all_players)) is not None:
+            formatted_player_dict[player_id] = player
+    return formatted_player_dict
+
+
+def build_starters(starters, all_players):
+    list_starters = []
+    for player_id, position in starters:
+        player = get_single_player_info(player_id, all_players)
+        list_starters.append(Starter(slot=position, player_id=player_id, player=player))
+    return list_starters
 
 
 def format_fantasy_points(int_points, decimal_points) -> Any:
@@ -48,6 +62,7 @@ def get_member_info(league_id: str) -> dict[Any, Any]:
     all_players = get_all_players()
     users: list[dict[Any, Any]] = get_users_in_league(league_id)
     rosters: list[dict[Any, Any]] = get_rosters(league_id)
+    league_info = get_league(league_id)
 
     users_by_id = {}
     for user in users:
@@ -61,6 +76,7 @@ def get_member_info(league_id: str) -> dict[Any, Any]:
 
     member = {}
     for roster in rosters:
+        starters = zip(roster["starters"], league_info["roster_positions"])
         member[roster["roster_id"]] = {
             "user": users_by_id.get(roster["owner_id"]),
             "roster": {},
@@ -82,7 +98,7 @@ def get_member_info(league_id: str) -> dict[Any, Any]:
             ties=(roster.get("settings") or {}).get("ties", 0),
             roster_id=roster.get("roster_id"),
             players=get_player_info(roster.get("players"), all_players),
-            starters=get_player_info(roster.get("starters"), all_players),
+            starters=build_starters(starters, all_players),
             record=(roster.get("metadata") or {}).get("record", None),
             streak=(roster.get("metadata") or {}).get("streak", None),
         )
