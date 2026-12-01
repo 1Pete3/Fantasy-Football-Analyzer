@@ -1,7 +1,7 @@
 import logging
 from typing import Any
 
-from fantasy_football_analyzer.models import Player, Roster, Starter, User
+from fantasy_football_analyzer.models import Member, Player, Roster, Starter, User
 from fantasy_football_analyzer.sleeper import (
     get_all_players,
     get_league,
@@ -58,7 +58,7 @@ def format_fantasy_points(int_points, decimal_points) -> Any:
     return points
 
 
-def get_member_info(league_id: str) -> dict[Any, Any]:
+def get_member_info(league_id: str) -> dict[int, Member]:
     all_players = get_all_players()
     users: list[dict[Any, Any]] = get_users_in_league(league_id)
     rosters: list[dict[Any, Any]] = get_rosters(league_id)
@@ -74,14 +74,18 @@ def get_member_info(league_id: str) -> dict[Any, Any]:
             or user["display_name"],
         )
 
-    member = {}
+    starting_slots = []
+    for position in league_info["roster_positions"]:
+        if position not in ["BN", "IR", "TAXI"]:
+            starting_slots.append(position)
+
+    members = {}
     for roster in rosters:
-        starters = zip(roster["starters"], league_info["roster_positions"])
-        member[roster["roster_id"]] = {
-            "user": users_by_id.get(roster["owner_id"]),
-            "roster": {},
-        }
-        member[roster["roster_id"]]["roster"] = Roster(
+        starters: zip[tuple[Any, Any]] = zip(
+            roster["starters"], starting_slots
+        )
+
+        member_roster = Roster(
             user_id=roster["owner_id"],
             co_owners=roster.get("co_owners", None),
             league_id=roster.get("league_id"),
@@ -98,9 +102,25 @@ def get_member_info(league_id: str) -> dict[Any, Any]:
             ties=(roster.get("settings") or {}).get("ties", 0),
             roster_id=roster.get("roster_id"),
             players=get_player_info(roster.get("players"), all_players),
+            reserve=get_player_info(roster.get("reserve"), all_players),
             starters=build_starters(starters, all_players),
             record=(roster.get("metadata") or {}).get("record", None),
             streak=(roster.get("metadata") or {}).get("streak", None),
         )
+        members[roster["roster_id"]] = Member(
+            user=users_by_id.get(member_roster.user_id), roster=member_roster
+        )
 
-    return member
+    return members
+
+
+def get_my_team(members, user_id):
+
+    for i in range(1, len(members.values())):
+        if members[i].user is None:
+            continue
+        if members[i].user.user_id == user_id:
+            logger.debug(members[i].roster)
+            return members[i].roster
+    logger.exception("User ID: %s doesn't exist in members")
+    return None
