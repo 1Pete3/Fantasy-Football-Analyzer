@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Set as AbstractSet
 from typing import Any
 
 from fantasy_football_analyzer.models import Member, Player, Roster, Starter, User
@@ -10,6 +11,7 @@ from fantasy_football_analyzer.sleeper import (
 )
 
 logger = logging.getLogger(__name__)
+FANTASY_POSITIONS = frozenset({"QB", "RB", "WR", "TE", "DEF", "K"})
 
 
 def format_player(first_name, last_name, position, injury_status, team) -> Player:
@@ -121,3 +123,40 @@ def get_my_team(members: dict[int, Member], user_id: str) -> Roster:
             logger.debug(member.roster)
             return member.roster
     raise ValueError(f"User ID not found: {user_id}")
+
+
+def filter_players(
+    all_players: dict[str, dict],
+    active_only: bool = True,
+    require_team: bool = True,
+    positions: AbstractSet[str] = FANTASY_POSITIONS,
+) -> dict[str, dict]:
+    filtered_players = {}
+    for player_id, player_info in all_players.items():
+        if active_only and not player_info.get("active"):
+            continue
+        if require_team and not player_info.get("team"):
+            continue
+        if set(player_info.get("fantasy_positions") or []).isdisjoint(positions):
+            continue
+        filtered_players[player_id] = player_info
+    return filtered_players
+
+
+def get_free_agents(
+    members: dict[int, Member], filtered_players: dict[str, dict]
+) -> dict[str, Player]:
+    combined = set()
+    for roster_id, member in members.items():
+        logger.debug(
+            "Member %s roster count: %s",
+            roster_id,
+            len(member.roster.players.keys()),
+        )
+        combined.update(member.roster.players.keys())
+        combined.update(member.roster.reserve.keys())
+    logger.debug("Rostered players: %s", len(combined))
+    logger.debug("Filtered players: %s", len(filtered_players))
+    free_agents = filtered_players.keys() - combined
+    logger.debug("Free agent count: %s", len(free_agents))
+    return get_player_info(free_agents, filtered_players)
